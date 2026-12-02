@@ -10,7 +10,7 @@ export default function RecuperarContrasenaPage() {
   const router = useRouter();
 
   const [paso, setPaso] = useState<1 | 2>(1);
-  const [correo, setCorreo] = useState("admin@gmail.com");
+  const [correo, setCorreo] = useState("");
   const [codigo, setCodigo] = useState("");
   const [nuevaPassword, setNuevaPassword] = useState("");
   const [confirmarPassword, setConfirmarPassword] = useState("");

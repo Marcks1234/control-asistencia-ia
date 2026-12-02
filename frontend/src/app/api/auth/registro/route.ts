@@ -49,19 +49,44 @@ export async function POST(req: NextRequest) {
     } = body;
 
     // 1. Validaciones
-    if (!nombreEmpresa?.trim()) {
+    if (typeof nombreEmpresa !== 'string' || !nombreEmpresa.trim()) {
       return NextResponse.json({ ok: false, error: 'El nombre de la empresa es obligatorio.' }, { status: 400 });
     }
-    if (!ruc?.trim() || !/^\d{11}$/.test(ruc.trim())) {
+
+    if (typeof ruc !== 'string' || !/^\d{11}$/.test(ruc.trim())) {
       return NextResponse.json({ ok: false, error: 'El RUC debe tener 11 dígitos numéricos.' }, { status: 400 });
     }
-    if (!nombreGerente?.trim() || !apellidoGerente?.trim()) {
+
+    if (
+      typeof nombreGerente !== 'string' ||
+      typeof apellidoGerente !== 'string' ||
+      !nombreGerente.trim() ||
+      !apellidoGerente.trim()
+    ) {
       return NextResponse.json({ ok: false, error: 'Nombre y apellido del encargado son obligatorios.' }, { status: 400 });
     }
-    if (!correo?.trim() || !correo.includes('@')) {
+
+    if (
+      typeof correo !== 'string' ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())
+    ) {
       return NextResponse.json({ ok: false, error: 'Ingresa un correo electrónico válido.' }, { status: 400 });
     }
-    if (!password || password.length < 6) {
+
+    if (telefono != null && typeof telefono !== 'string') {
+      return NextResponse.json({ ok: false, error: 'Ingresa un número de teléfono válido.' }, { status: 400 });
+    }
+
+    const telefonoNormalizado = (telefono ?? '').replace(/[\s-]/g, '');
+
+    if (
+      (telefono ?? '').trim() &&
+      !/^\+?\d{7,15}$/.test(telefonoNormalizado)
+    ) {
+      return NextResponse.json({ ok: false, error: 'Ingresa un número de teléfono válido.' }, { status: 400 });
+    }
+
+    if (typeof password !== 'string' || password.length < 6) {
       return NextResponse.json({ ok: false, error: 'La contraseña debe tener mínimo 6 caracteres.' }, { status: 400 });
     }
 
@@ -104,7 +129,7 @@ export async function POST(req: NextRequest) {
       body: JSON.stringify({
         nombre: nombreEmpresa.trim(),
         ruc: rucNorm,
-        telefono: telefono?.trim() || null,
+        telefono: telefonoNormalizado || null,
         ciudad: ciudad?.trim() || 'Lima',
         activo: true,
       }),

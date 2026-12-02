@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import NavBar from "@/components/homePage/NavBar";
 import Footer from "@/components/homePage/Footer";
 
@@ -43,7 +43,16 @@ const PLANES_INICIALES: PlanItem[] = [
 ];
 
 export default function RegistroPage() {
+  return (
+    <Suspense fallback={<p>Cargando formulario...</p>}>
+      <RegistroFormulario />
+    </Suspense>
+  );
+}
+
+function RegistroFormulario() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [nombreEmpresa, setNombreEmpresa] = useState("");
   const [ruc, setRuc] = useState("");
@@ -53,11 +62,17 @@ export default function RegistroPage() {
   const [apellidoGerente, setApellidoGerente] = useState("");
   const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
-  const [idPlanSeleccionado, setIdPlanSeleccionado] = useState(
-    PLANES_INICIALES[1].id
-  );
-
+  const [planElegido, setPlanElegido] = useState<string | null>(null);
   const [planes, setPlanes] = useState<PlanItem[]>(PLANES_INICIALES);
+
+  const nombrePlan = planElegido ?? searchParams?.get("plan") ?? "";
+  const planSeleccionado =
+    planes.find((p) =>
+      p.nombre.trim().localeCompare(nombrePlan.trim(), "es", { sensitivity: "base" }) === 0
+    ) ??
+    planes.find((p) => p.es_recomendado) ??
+    planes[0];
+  const idPlanSeleccionado = planSeleccionado.id;
   const [cargando, setCargando] = useState(false);
   const [errorMensaje, setErrorMensaje] = useState<string | null>(null);
   const [exitoMensaje, setExitoMensaje] = useState<string | null>(null);
@@ -68,10 +83,6 @@ export default function RegistroPage() {
       .then((data) => {
         if (data.ok && Array.isArray(data.planes) && data.planes.length > 0) {
           setPlanes(data.planes);
-          const recomendado = data.planes.find(
-            (p: PlanItem) => p.es_recomendado
-          );
-          if (recomendado) setIdPlanSeleccionado(recomendado.id);
         }
       })
       .catch(() => {});
@@ -86,18 +97,29 @@ export default function RegistroPage() {
       setErrorMensaje("Ingresa el nombre de la empresa.");
       return;
     }
+
     if (!/^\d{11}$/.test(ruc.trim())) {
       setErrorMensaje("El RUC debe tener 11 dígitos numéricos.");
       return;
     }
+
     if (!nombreGerente.trim() || !apellidoGerente.trim()) {
       setErrorMensaje("Ingresa el nombre y apellido del encargado.");
       return;
     }
-    if (!correo.includes("@")) {
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
       setErrorMensaje("Ingresa un correo electrónico válido.");
       return;
     }
+
+    const telefonoNormalizado = telefono.replace(/[\s-]/g, "");
+
+    if (telefono.trim() && !/^\+?\d{7,15}$/.test(telefonoNormalizado)) {
+      setErrorMensaje("Ingresa un número de teléfono válido.");
+      return;
+    }
+
     if (password.length < 6) {
       setErrorMensaje("La contraseña debe tener al menos 6 caracteres.");
       return;
@@ -328,7 +350,8 @@ export default function RegistroPage() {
                       <button
                         key={p.id}
                         type="button"
-                        onClick={() => setIdPlanSeleccionado(p.id)}
+                        onClick={() => setPlanElegido(p.nombre)}
+                        aria-pressed={activo}
                         className={`py-2 px-3 rounded-md border text-left transition cursor-pointer ${
                           activo
                             ? "bg-primary text-white border-primary shadow-xs"
