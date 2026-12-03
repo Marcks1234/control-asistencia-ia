@@ -69,9 +69,12 @@ export default function PriceCard({
         ))}
       </ul>
 
-      {/* Botón de Acción Inferior */}
+               {/* Botón de Acción Inferior */}
       <Link
-        href="/registro"
+        href={{
+          pathname: "/registro",
+          query: { plan: title },
+        }}
         className={`w-full py-3 rounded-xl font-bold text-sm shadow-xs transition-all active:scale-98 text-center block
           ${
             isPopular
@@ -84,3 +87,4 @@ export default function PriceCard({
     </article>
   );
 }
+

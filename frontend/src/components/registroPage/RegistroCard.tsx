@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import PasswordInput from "@/components/ui/PasswordInput";
 import { Plan } from "@/models";
 
@@ -14,6 +14,7 @@ const PLANES_INICIALES: Plan[] = [
 
 export default function RegistroCard() {
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const [form, setForm] = useState({
     nombreEmpresa: "",
@@ -26,11 +27,22 @@ export default function RegistroCard() {
     password: "",
   });
 
-  const [idPlanSeleccionado, setIdPlanSeleccionado] = useState(PLANES_INICIALES[1].id);
+  const [planElegido, setPlanElegido] = useState<string | null>(null);
   const [planes, setPlanes] = useState<Plan[]>(PLANES_INICIALES);
   const [cargando, setCargando] = useState(false);
   const [errorMensaje, setErrorMensaje] = useState<string | null>(null);
   const [exitoMensaje, setExitoMensaje] = useState<string | null>(null);
+
+  const nombrePlan = planElegido ?? searchParams?.get("plan") ?? "";
+  const planSeleccionado =
+    (nombrePlan.trim()
+      ? planes.find(
+          (p) => p.nombre.trim().localeCompare(nombrePlan.trim(), "es", { sensitivity: "base" }) === 0
+        )
+      : undefined) ??
+    planes.find((p) => p.es_recomendado) ??
+    planes[0];
+  const idPlanSeleccionado = planSeleccionado.id;
 
   useEffect(() => {
     fetch("/api/planes")
@@ -38,8 +50,6 @@ export default function RegistroCard() {
       .then((data) => {
         if (data.ok && Array.isArray(data.planes) && data.planes.length > 0) {
           setPlanes(data.planes);
-          const recomendado = data.planes.find((p: Plan) => p.es_recomendado);
-          if (recomendado) setIdPlanSeleccionado(recomendado.id);
         }
       })
       .catch(() => {});
@@ -68,16 +78,28 @@ export default function RegistroCard() {
 
     if (!formLimpio.nombreEmpresa) return setErrorMensaje("Ingresa el nombre de la empresa.");
     if (!/^\d{11}$/.test(formLimpio.ruc)) return setErrorMensaje("El RUC debe tener 11 dígitos numéricos.");
-    if (!formLimpio.nombreGerente || !formLimpio.apellidoGerente) return setErrorMensaje("Ingresa nombre y apellido del encargado.");
-    if (!formLimpio.correo.includes("@")) return setErrorMensaje("Ingresa un correo electrónico válido.");
-    if (formLimpio.password.length < 6) return setErrorMensaje("La contraseña debe tener al menos 6 caracteres.");
+    if (!formLimpio.nombreGerente || !formLimpio.apellidoGerente) {
+      return setErrorMensaje("Ingresa nombre y apellido del encargado.");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formLimpio.correo)) {
+      return setErrorMensaje("Ingresa un correo electrónico válido.");
+    }
+
+    const telefonoNormalizado = formLimpio.telefono.replace(/[\s-]/g, "");
+    if (formLimpio.telefono && !/^\+?\d{7,15}$/.test(telefonoNormalizado)) {
+      return setErrorMensaje("Ingresa un número de teléfono válido.");
+    }
+
+    if (formLimpio.password.length < 6) {
+      return setErrorMensaje("La contraseña debe tener al menos 6 caracteres.");
+    }
 
     setCargando(true);
     try {
       const res = await fetch("/api/auth/registro", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formLimpio, idPlan: idPlanSeleccionado }),
+        body: JSON.stringify({ ...formLimpio, telefono: telefonoNormalizado, idPlan: idPlanSeleccionado }),
       });
 
       const data = await res.json();
@@ -97,7 +119,8 @@ export default function RegistroCard() {
     }
   };
 
-  const inputClass = "w-full pl-3 pr-4 py-2 bg-white border border-gray-200 rounded-md text-sm text-gray-800 focus:outline-hidden focus:border-secundary transition shadow-xs";
+  const inputClass =
+    "w-full pl-3 pr-4 py-2 bg-white border border-gray-200 rounded-md text-sm text-gray-800 focus:outline-hidden focus:border-secundary transition shadow-xs";
 
   return (
     <section className="flex flex-col lg:flex-row max-w-6xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100">
@@ -114,9 +137,15 @@ export default function RegistroCard() {
             Regístrate en menos de 2 minutos y obtén acceso al control de asistencia, reportes en tiempo real y asistente para tu empresa.
           </p>
           <ul className="mt-8 space-y-3.5 text-xs text-gray-200">
-            {["Prueba gratuita sin tarjeta de crédito", "Detección de tardanzas automática con tolerancia", "Asistente de consultas integrado"].map((item, idx) => (
+            {[
+              "Prueba gratuita sin tarjeta de crédito",
+              "Detección de tardanzas automática con tolerancia",
+              "Asistente de consultas integrado",
+            ].map((item, idx) => (
               <li key={idx} className="flex items-center gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">✓</span>
+                <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-xs shrink-0">
+                  ✓
+                </span>
                 {item}
               </li>
             ))}
@@ -134,12 +163,20 @@ export default function RegistroCard() {
       {/* FORMULARIO DE REGISTRO */}
       <article className="p-8 lg:p-12 lg:w-7/12 flex flex-col justify-center bg-[#f8fafc]">
         <h3 className="text-2xl font-bold text-secundary">Crear Cuenta Empresarial</h3>
-        <p className="text-xs text-gray-400 mb-6 mt-1">Completa los datos de tu empresa y el encargado de Recursos Humanos</p>
+        <p className="text-xs text-gray-400 mb-6 mt-1">
+          Completa los datos de tu empresa y el encargado de Recursos Humanos
+        </p>
 
-        {errorMensaje && <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600">{errorMensaje}</div>}
-        {exitoMensaje && <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-700 font-semibold">{exitoMensaje}</div>}
+        {errorMensaje && (
+          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600">{errorMensaje}</div>
+        )}
+        {exitoMensaje && (
+          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-700 font-semibold">
+            {exitoMensaje}
+          </div>
+        )}
 
-        <form onSubmit={manejarRegistro} className="space-y-4">
+        <form onSubmit={manejarRegistro} noValidate className="space-y-4">
           {/* SECCIÓN 1: DATOS DE LA EMPRESA */}
           <div className="border-b border-gray-200/80 pb-4">
             <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Datos de la Empresa</span>
@@ -147,25 +184,52 @@ export default function RegistroCard() {
               <div>
                 <label className="text-xs font-bold text-gray-800">Nombre de la Empresa</label>
                 <div className="py-1">
-                  <input type="text" value={form.nombreEmpresa} onChange={(e) => actualizarCampo("nombreEmpresa", e.target.value)} placeholder="Ej. Inversiones Alfa SAC" required className={inputClass} />
+                  <input
+                    type="text"
+                    value={form.nombreEmpresa}
+                    onChange={(e) => actualizarCampo("nombreEmpresa", e.target.value)}
+                    placeholder="Ej. Inversiones SAC"
+                    required
+                    className={inputClass}
+                  />
                 </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-800">RUC</label>
                 <div className="py-1">
-                  <input type="text" maxLength={11} value={form.ruc} onChange={(e) => actualizarCampo("ruc", e.target.value.replace(/\D/g, ""))} placeholder="11 dígitos (Ej. 20601234567)" required className={inputClass} />
+                  <input
+                    type="text"
+                    maxLength={11}
+                    value={form.ruc}
+                    onChange={(e) => actualizarCampo("ruc", e.target.value.replace(/\D/g, ""))}
+                    placeholder="11 dígitos (Ej. 20601234567)"
+                    required
+                    className={inputClass}
+                  />
                 </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-800">Teléfono / Celular</label>
                 <div className="py-1">
-                  <input type="tel" value={form.telefono} onChange={(e) => actualizarCampo("telefono", e.target.value)} placeholder="+51 987 654 321" className={inputClass} />
+                  <input
+                    type="tel"
+                    value={form.telefono}
+                    onChange={(e) => actualizarCampo("telefono", e.target.value)}
+                    placeholder="+51 987 654 321"
+                    className={inputClass}
+                  />
                 </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-800">Ciudad</label>
                 <div className="py-1">
-                  <input type="text" value={form.ciudad} onChange={(e) => actualizarCampo("ciudad", e.target.value)} placeholder="Lima" className={inputClass} />
+                  <input
+                    type="text"
+                    value={form.ciudad}
+                    onChange={(e) => actualizarCampo("ciudad", e.target.value)}
+                    placeholder="Lima"
+                    className={inputClass}
+                  />
                 </div>
               </div>
             </div>
@@ -173,30 +237,60 @@ export default function RegistroCard() {
 
           {/* SECCIÓN 2: DATOS DEL ENCARGADO / GERENTE */}
           <div className="border-b border-gray-200/80 pb-4">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">Datos del Encargado (Gerente / RRHH)</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400">
+              Datos del Encargado (Gerente / RRHH)
+            </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
               <div>
                 <label className="text-xs font-bold text-gray-800">Nombre</label>
                 <div className="py-1">
-                  <input type="text" value={form.nombreGerente} onChange={(e) => actualizarCampo("nombreGerente", e.target.value)} placeholder="Ej. Juan" required className={inputClass} />
+                  <input
+                    type="text"
+                    value={form.nombreGerente}
+                    onChange={(e) => actualizarCampo("nombreGerente", e.target.value)}
+                    placeholder="Nombre"
+                    required
+                    className={inputClass}
+                  />
                 </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-800">Apellido</label>
                 <div className="py-1">
-                  <input type="text" value={form.apellidoGerente} onChange={(e) => actualizarCampo("apellidoGerente", e.target.value)} placeholder="Ej. Pérez" required className={inputClass} />
+                  <input
+                    type="text"
+                    value={form.apellidoGerente}
+                    onChange={(e) => actualizarCampo("apellidoGerente", e.target.value)}
+                    placeholder="Apellido"
+                    required
+                    className={inputClass}
+                  />
                 </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-800">Correo Electrónico</label>
                 <div className="py-1">
-                  <input type="email" value={form.correo} onChange={(e) => actualizarCampo("correo", e.target.value)} placeholder="juan.perez@empresa.com" required className={inputClass} />
+                  <input
+                    type="email"
+                    value={form.correo}
+                    onChange={(e) => actualizarCampo("correo", e.target.value)}
+                    placeholder="juan.perez@empresa.com"
+                    required
+                    className={inputClass}
+                  />
                 </div>
               </div>
               <div>
                 <label className="text-xs font-bold text-gray-800">Contraseña</label>
                 <div className="py-1">
-                  <PasswordInput value={form.password} onChange={(e) => actualizarCampo("password", e.target.value)} placeholder="Mínimo 6 caracteres" required minLength={6} autoComplete="new-password" />
+                  <PasswordInput
+                    value={form.password}
+                    onChange={(e) => actualizarCampo("password", e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    required
+                    minLength={6}
+                    autoComplete="new-password"
+                  />
                 </div>
               </div>
             </div>
@@ -212,13 +306,18 @@ export default function RegistroCard() {
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setIdPlanSeleccionado(p.id)}
+                    onClick={() => setPlanElegido(p.nombre)}
+                    aria-pressed={activo}
                     className={`py-2 px-3 rounded-md border text-left transition cursor-pointer ${
-                      activo ? "bg-primary text-white border-primary shadow-xs" : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
+                      activo
+                        ? "bg-primary text-white border-primary shadow-xs"
+                        : "bg-white text-gray-700 border-gray-200 hover:bg-gray-50"
                     }`}
                   >
                     <div className="text-xs font-bold">{p.nombre}</div>
-                    <div className={`text-xs ${activo ? "text-gray-200" : "text-gray-400"}`}>S/ {Number(p.precio_mensual)}/mes</div>
+                    <div className={`text-xs ${activo ? "text-gray-200" : "text-gray-400"}`}>
+                      S/ {Number(p.precio_mensual)}/mes
+                    </div>
                   </button>
                 );
               })}
@@ -231,7 +330,7 @@ export default function RegistroCard() {
             disabled={cargando}
             className="w-full py-2.5 px-4 rounded-md text-white font-bold bg-primary hover:bg-secundary transition shadow-md disabled:opacity-50 text-xs uppercase tracking-wider cursor-pointer mt-4"
           >
-            {cargando ? "Registrando empresa..." : "Completar Registro y Empezar Prueba"}
+            {cargando ? "Registrando empresa..." : "Crear Cuenta"}
           </button>
         </form>
       </article>
