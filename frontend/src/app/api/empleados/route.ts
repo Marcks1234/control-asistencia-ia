@@ -34,50 +34,74 @@ export async function POST(req: NextRequest) {
     const { idEmpresa: ctxEmpresa } = resolverContextoEmpresa(req, bodyEmpresaId);
     const idEmpresa = ctxEmpresa || bodyEmpresaId || '11111111-1111-1111-1111-111111111111';
 
-    let idHorarioFinal = id_horario;
+    const idDepartamentoFinal = esUuidValido(id_departamento) ? String(id_departamento).trim() : null;
+    let idHorarioFinal = esUuidValido(id_horario) ? String(id_horario).trim() : null;
     if (!idHorarioFinal) {
       const turnos = await querySupabase<any[]>(`horarios?id_empresa=eq.${idEmpresa}&activo=eq.true&limit=1`);
       idHorarioFinal = Array.isArray(turnos) && turnos[0] ? turnos[0].id : null;
     }
 
     const cleanDni = String(dni).trim();
-    const codigoBiometrico = `BIO-${cleanDni.slice(-4) || Math.floor(1000 + Math.random() * 9000)}`;
+    const existenteData = await querySupabase<any[]>(
+      `empleados?id_empresa=eq.${idEmpresa}&dni=eq.${encodeURIComponent(cleanDni)}&select=id,nombre,apellido,activo&limit=1`
+    );
+    const existente = Array.isArray(existenteData) && existenteData[0] ? existenteData[0] : null;
+    if (existente?.activo) {
+      return NextResponse.json(
+        { ok: false, error: 'Ya existe un colaborador registrado con ese DNI en la empresa.' },
+        { status: 400 }
+      );
+    }
 
-    const res = await querySupabase<any[]>('empleados', {
-      method: 'POST',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({
-        id_empresa: idEmpresa,
-        id_departamento: id_departamento || null,
-        id_horario: idHorarioFinal,
-        nombre: nombre.trim(),
-        apellido: apellido.trim(),
-        dni: cleanDni,
-        cargo: cargo.trim(),
-        codigo_biometrico: codigoBiometrico,
-        foto_url: foto_url || foto || null,
-        descripcion_facial: Array.isArray(descripcion_facial) ? descripcion_facial : null,
-        punto_acceso_habitual: 'Acceso Principal',
-        activo: true,
-      }),
-    });
+    const codigoBiometrico = `BIO-${cleanDni.slice(-4) || Math.floor(1000 + Math.random() * 9000)}`;
+    const empPayload = {
+      id_empresa: idEmpresa,
+      id_departamento: idDepartamentoFinal,
+      id_horario: idHorarioFinal,
+      nombre: nombre.trim(),
+      apellido: apellido.trim(),
+      dni: cleanDni,
+      cargo: cargo.trim(),
+      codigo_biometrico: codigoBiometrico,
+      foto_url: foto_url || foto || null,
+      descripcion_facial: Array.isArray(descripcion_facial) ? descripcion_facial : null,
+      punto_acceso_habitual: 'Acceso Principal',
+      activo: true,
+    };
+
+    const res = existente
+      ? await querySupabase<any[]>(`empleados?id=eq.${existente.id}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(empPayload),
+        })
+      : await querySupabase<any[]>('empleados', {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify(empPayload),
+        });
 
     const creado = Array.isArray(res) && res[0] ? res[0] : null;
     if (!creado) return NextResponse.json({ ok: false, error: 'Error al crear empleado.' }, { status: 400 });
 
     const fechaHoy = obtenerFechaHoyPeru();
-    querySupabase('asistencias', {
-      method: 'POST',
-      body: JSON.stringify({
-        id_empresa: idEmpresa,
-        id_empleado: creado.id,
-        fecha: fechaHoy,
-        estado: 'FALTA',
-        metodo: 'SISTEMA',
-        punto_acceso: 'Sin registro',
-        observacion: 'Nuevo colaborador registrado',
-      }),
-    }).catch(() => {});
+    const asistExistente = await querySupabase<any[]>(
+      `asistencias?id_empleado=eq.${creado.id}&fecha=eq.${fechaHoy}&select=id&limit=1`
+    );
+    if (!Array.isArray(asistExistente) || asistExistente.length === 0) {
+      querySupabase('asistencias', {
+        method: 'POST',
+        body: JSON.stringify({
+          id_empresa: idEmpresa,
+          id_empleado: creado.id,
+          fecha: fechaHoy,
+          estado: 'FALTA',
+          metodo: 'SISTEMA',
+          punto_acceso: 'Sin registro',
+          observacion: 'Nuevo colaborador registrado',
+        }),
+      }).catch(() => {});
+    }
 
     return NextResponse.json({
       ok: true,

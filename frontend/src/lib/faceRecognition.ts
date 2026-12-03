@@ -52,6 +52,7 @@ export async function loadFaceModels(): Promise<boolean> {
     try {
       const faceapi = await getFaceApi();
       if (!faceapi) return false;
+      await (faceapi as any).tf?.ready?.();
 
       const cargarDesde = async (uri: string) => {
         await Promise.all([
@@ -107,7 +108,7 @@ function dibujarImagenEnCanvas(
 /** Redimensiona un archivo o fotograma de video a máximo `maxW` px en formato JPEG 0.85. */
 export async function comprimirImagenFacial(
   source: File | HTMLVideoElement,
-  maxW = 360
+  maxW = 640
 ): Promise<string> {
   if (typeof HTMLVideoElement !== 'undefined' && source instanceof HTMLVideoElement) {
     return dibujarImagenEnCanvas(source, source.videoWidth, source.videoHeight, maxW);
@@ -131,14 +132,20 @@ export async function extractFaceDescriptor(
 
   try {
     const element = typeof input === 'string' ? await loadImageElement(input) : input;
-    const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.45 });
-    const detection = await faceapi
-      .detectSingleFace(element, options)
-      .withFaceLandmarks()
-      .withFaceDescriptor();
+    const intentos = [
+      new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 }),
+      new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.15 }),
+    ];
 
-    if (!detection) return null;
-    return Array.from(detection.descriptor);
+    for (const options of intentos) {
+      const detection = await faceapi
+        .detectSingleFace(element, options)
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+      if (detection) return Array.from(detection.descriptor);
+    }
+
+    return null;
   } catch (err) {
     console.warn('[faceRecognition] Error extrayendo descriptor facial:', err);
     return null;

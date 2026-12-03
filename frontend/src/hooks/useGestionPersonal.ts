@@ -78,14 +78,7 @@ export function useGestionPersonal() {
       return setMensaje({ tipo: "err", texto: "Completa nombre, apellido y DNI." });
     }
     setGuardando(true);
-    let descriptorFacial: number[] | null = null;
-    if (empForm.foto) {
-      descriptorFacial = await extractFaceDescriptor(empForm.foto);
-      if (!descriptorFacial) {
-        setGuardando(false);
-        return setMensaje({ tipo: "err", texto: "No se detectó un rostro claro en la foto. Usa otra imagen frontal o regístralo sin foto y enrólalo luego en Cámaras IA." });
-      }
-    }
+    const descriptorFacial = empForm.foto ? await extractFaceDescriptor(empForm.foto) : null;
     const res = await crearEmpleadoPrueba({
       nombre: empForm.nombre.trim(),
       apellido: empForm.apellido.trim(),
@@ -97,7 +90,12 @@ export function useGestionPersonal() {
     });
     setGuardando(false);
     if (res.ok) {
-      setMensaje({ tipo: "ok", texto: res.mensaje || "Empleado registrado." });
+      const avisoFoto = empForm.foto
+        ? descriptorFacial
+          ? " (rostro biométrico activo)"
+          : " (foto guardada; usa una foto frontal más clara si deseas reconocimiento automático en cámara)"
+        : "";
+      setMensaje({ tipo: "ok", texto: `${res.mensaje || "Empleado registrado."}${avisoFoto}` });
       setEmpForm((p) => ({ ...p, nombre: "", apellido: "", dni: "", cargo: "", foto: null }));
       cargarDatos();
     } else {
@@ -192,17 +190,18 @@ export function useGestionPersonal() {
     setGuardando(true);
     setMensaje(null);
     const descriptor = await extractFaceDescriptor(fotoDataUrl);
-    if (!descriptor) {
-      setGuardando(false);
-      return setMensaje({ tipo: "err", texto: "No se detectó un rostro frontal válido en la imagen." });
-    }
     const res = await actualizarBiometriaEmpleado(idEmpleado, fotoDataUrl, descriptor);
     setGuardando(false);
     if (res.ok) {
-      setMensaje({ tipo: "ok", texto: "Biometría facial registrada correctamente." });
+      setMensaje({
+        tipo: "ok",
+        texto: descriptor
+          ? "Foto y rostro biométrico registrados correctamente."
+          : "Foto guardada correctamente (usa una foto frontal más clara si deseas reconocimiento automático en cámara).",
+      });
       cargarDatos();
     } else {
-      setMensaje({ tipo: "err", texto: res.error || "No se pudo guardar la biometría." });
+      setMensaje({ tipo: "err", texto: res.error || "No se pudo guardar la foto." });
     }
   };
 
