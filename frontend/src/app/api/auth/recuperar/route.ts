@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import { querySupabase } from '@/lib/supabase';
 import { enviarSmtpGmail } from '@/lib/smtp';
 
+const DURACION_CODIGO_SEGUNDOS = 60;
+
 export async function POST(req: NextRequest) {
   try {
     const { correo } = await req.json();
@@ -20,15 +22,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'No existe una cuenta con ese correo.' }, { status: 404 });
     }
 
-    const codigo = crypto.randomInt(100000, 999999).toString();
-    const expiracionIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-
-    await querySupabase(`usuarios?correo=eq.${encodeURIComponent(emailNorm)}`, {
-      method: 'PATCH',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({ codigo_recuperacion: codigo, expiracion_recuperacion: expiracionIso }),
-    });
-
+    const codigo = crypto.randomInt(100000, 1000000).toString();
     const gmailUser = process.env.GMAIL_USER?.trim();
     const gmailPass = process.env.GMAIL_APP_PASSWORD?.trim();
     let enviado = false;
@@ -41,7 +35,7 @@ export async function POST(req: NextRequest) {
         <div style="background:#273656;color:#fff;font-size:26px;font-weight:bold;letter-spacing:5px;padding:12px;text-align:center;border-radius:6px">
           ${codigo}
         </div>
-        <p style="color:#6b7280;font-size:12px;margin-top:16px">Válido por 15 minutos.</p>
+        <p style="color:#6b7280;font-size:12px;margin-top:16px">Válido por 1 minuto (60 segundos).</p>
       </div>`;
 
     if (gmailUser && gmailPass) {
@@ -49,10 +43,24 @@ export async function POST(req: NextRequest) {
       enviado = true;
     }
 
+    const expiracionIso = new Date(Date.now() + DURACION_CODIGO_SEGUNDOS * 1000).toISOString();
+
+    await querySupabase(`usuarios?correo=eq.${encodeURIComponent(emailNorm)}`, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ codigo_recuperacion: codigo, expiracion_recuperacion: expiracionIso }),
+    });
+
     return NextResponse.json({
       ok: true,
       mensaje: enviado ? `Código enviado a ${destinatario}.` : `Código de verificación generado.`,
-      data: { correo: usuario.correo, enviadoPorGmail: enviado, ...(enviado ? {} : { codigoVerificacion: codigo }) },
+      data: {
+        correo: usuario.correo,
+        enviadoPorGmail: enviado,
+        expiraEnSegundos: DURACION_CODIGO_SEGUNDOS,
+        expiracionIso,
+        ...(enviado ? {} : { codigoVerificacion: codigo }),
+      },
     });
   } catch (error: any) {
     return NextResponse.json({ ok: false, error: error?.message || 'Error al solicitar recuperación.' }, { status: 500 });
