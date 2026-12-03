@@ -167,15 +167,6 @@ export default function RegistroCard() {
           Completa los datos de tu empresa y el encargado de Recursos Humanos
         </p>
 
-        {errorMensaje && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600">{errorMensaje}</div>
-        )}
-        {exitoMensaje && (
-          <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-700 font-semibold">
-            {exitoMensaje}
-          </div>
-        )}
-
         <form onSubmit={manejarRegistro} noValidate className="space-y-4">
           {/* SECCIÓN 1: DATOS DE LA EMPRESA */}
           <div className="border-b border-gray-200/80 pb-4">
@@ -324,11 +315,22 @@ export default function RegistroCard() {
             </div>
           </div>
 
+          {errorMensaje && (
+            <div role="alert" className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-600 font-medium">
+              {errorMensaje}
+            </div>
+          )}
+          {exitoMensaje && (
+            <div role="status" className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-700 font-semibold">
+              {exitoMensaje}
+            </div>
+          )}
+
           {/* BOTÓN REGISTRAR */}
           <button
             type="submit"
             disabled={cargando}
-            className="w-full py-2.5 px-4 rounded-md text-white font-bold bg-primary hover:bg-secundary transition shadow-md disabled:opacity-50 text-xs uppercase tracking-wider cursor-pointer mt-4"
+            className="w-full py-2.5 px-4 rounded-md text-white font-bold bg-primary hover:bg-secundary transition shadow-md disabled:opacity-50 text-xs uppercase tracking-wider cursor-pointer mt-2"
           >
             {cargando ? "Registrando empresa..." : "Crear Cuenta"}
           </button>

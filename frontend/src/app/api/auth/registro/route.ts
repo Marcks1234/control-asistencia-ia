@@ -228,6 +228,7 @@ export async function POST(req: NextRequest) {
                 minutos_tardanza: 0,
                 metodo: 'SISTEMA',
                 punto_acceso: 'Sin registro',
+                confianza_ia: null,
                 observacion: 'Sin marcación',
               },
             ]),
