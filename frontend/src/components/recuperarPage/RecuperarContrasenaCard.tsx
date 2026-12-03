@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, Clock, RefreshCw } from "lucide-react";
 import PasswordInput from "@/components/ui/PasswordInput";
 
-const DURACION_DEFAULT_SEGUNDOS = 60;
+const DURACION_DEFAULT_SEGUNDOS = 120;
 
 function formatearTiempo(segundos: number): string {
   const s = Math.max(0, Math.floor(segundos));
@@ -88,9 +88,13 @@ export default function RecuperarContrasenaCard() {
       setExpiraEnTimestamp(Date.now() + duracion * 1000);
       setSegundosRestantes(duracion);
       setCodigo("");
+      const textoTiempo =
+        duracion % 60 === 0
+          ? `${duracion / 60} ${duracion / 60 === 1 ? "minuto" : "minutos"}`
+          : `${duracion} segundos`;
       setExitoMensaje(
         esReenvio
-          ? `Se envió un nuevo código. Tienes ${duracion} segundos para usarlo.`
+          ? `Se envió un nuevo código. Tienes ${textoTiempo} para usarlo.`
           : data.mensaje
       );
       if (data.data?.codigoVerificacion) {
@@ -423,7 +427,7 @@ export default function RecuperarContrasenaCard() {
           Protegida
         </h2>
         <p className="text-gray-300 text-sm leading-relaxed max-w-sm">
-          Enviamos un código temporal válido por 60 segundos a tu correo electrónico para verificar tu identidad y restablecer tu acceso de forma segura.
+          Enviamos un código temporal válido por 2 minutos a tu correo electrónico para verificar tu identidad y restablecer tu acceso de forma segura.
         </p>
       </article>
     </section>
