@@ -1,9 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AlertTriangle, Clock, RefreshCw } from "lucide-react";
 import PasswordInput from "@/components/ui/PasswordInput";
+
+const DURACION_DEFAULT_SEGUNDOS = 60;
+
+function formatearTiempo(segundos: number): string {
+  const s = Math.max(0, Math.floor(segundos));
+  const minutos = Math.floor(s / 60);
+  const resto = s % 60;
+  return `${String(minutos).padStart(2, "0")}:${String(resto).padStart(2, "0")}`;
+}
 
 export default function RecuperarContrasenaCard() {
   const router = useRouter();
@@ -15,16 +25,48 @@ export default function RecuperarContrasenaCard() {
   const [confirmarPassword, setConfirmarPassword] = useState("");
 
   const [cargando, setCargando] = useState(false);
+  const [reenviando, setReenviando] = useState(false);
   const [errorMensaje, setErrorMensaje] = useState<string | null>(null);
   const [exitoMensaje, setExitoMensaje] = useState<string | null>(null);
   const [codigoGeneradoAviso, setCodigoGeneradoAviso] = useState<string | null>(null);
 
-  const manejarSolicitarCodigo = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [duracionTotal, setDuracionTotal] = useState<number>(DURACION_DEFAULT_SEGUNDOS);
+  const [expiraEnTimestamp, setExpiraEnTimestamp] = useState<number | null>(null);
+  const [segundosRestantes, setSegundosRestantes] = useState<number>(0);
+
+  const codigoExpirado =
+    paso === 2 && expiraEnTimestamp !== null && segundosRestantes <= 0;
+
+  useEffect(() => {
+    if (paso !== 2 || expiraEnTimestamp === null) return;
+
+    const actualizarContador = () => {
+      const restantes = Math.max(0, Math.ceil((expiraEnTimestamp - Date.now()) / 1000));
+      setSegundosRestantes(restantes);
+      return restantes;
+    };
+
+    const restantesInicial = actualizarContador();
+    if (restantesInicial <= 0) return;
+
+    const timer = setInterval(() => {
+      if (actualizarContador() <= 0) {
+        clearInterval(timer);
+      }
+    }, 250);
+
+    return () => clearInterval(timer);
+  }, [paso, expiraEnTimestamp]);
+
+  const solicitarCodigo = async (esReenvio = false) => {
     setErrorMensaje(null);
     setExitoMensaje(null);
     setCodigoGeneradoAviso(null);
-    setCargando(true);
+    if (esReenvio) {
+      setReenviando(true);
+    } else {
+      setCargando(true);
+    }
 
     try {
       const res = await fetch("/api/auth/recuperar", {
@@ -40,7 +82,17 @@ export default function RecuperarContrasenaCard() {
         );
       }
 
-      setExitoMensaje(data.mensaje);
+      const duracion =
+        Number(data.data?.expiraEnSegundos) || DURACION_DEFAULT_SEGUNDOS;
+      setDuracionTotal(duracion);
+      setExpiraEnTimestamp(Date.now() + duracion * 1000);
+      setSegundosRestantes(duracion);
+      setCodigo("");
+      setExitoMensaje(
+        esReenvio
+          ? `Se envió un nuevo código. Tienes ${duracion} segundos para usarlo.`
+          : data.mensaje
+      );
       if (data.data?.codigoVerificacion) {
         setCodigoGeneradoAviso(data.data.codigoVerificacion);
       }
@@ -48,14 +100,28 @@ export default function RecuperarContrasenaCard() {
     } catch (err: any) {
       setErrorMensaje(err.message || "Error al procesar la solicitud.");
     } finally {
-      setCargando(false);
+      if (esReenvio) {
+        setReenviando(false);
+      } else {
+        setCargando(false);
+      }
     }
+  };
+
+  const manejarSolicitarCodigo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await solicitarCodigo(false);
   };
 
   const manejarRestablecer = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMensaje(null);
     setExitoMensaje(null);
+
+    if (codigoExpirado) {
+      setErrorMensaje("El código de verificación ha expirado. Solicita un nuevo código.");
+      return;
+    }
 
     if (nuevaPassword.length < 6) {
       setErrorMensaje("La nueva contraseña debe tener al menos 6 caracteres.");
@@ -89,11 +155,21 @@ export default function RecuperarContrasenaCard() {
         router.push("/#login");
       }, 1500);
     } catch (err: any) {
-      setErrorMensaje(err.message || "Error al actualizar la contraseña.");
+      const msg = err.message || "Error al actualizar la contraseña.";
+      if (msg.toLowerCase().includes("expirado")) {
+        setSegundosRestantes(0);
+        setExpiraEnTimestamp(Date.now());
+      }
+      setErrorMensaje(msg);
     } finally {
       setCargando(false);
     }
   };
+
+  const porcentajeProgreso = codigoExpirado
+    ? 0
+    : Math.min(100, Math.max(0, (segundosRestantes / duracionTotal) * 100));
+  const enAlerta = !codigoExpirado && segundosRestantes <= 15;
 
   return (
     <section className="flex flex-col md:flex-row max-w-6xl w-full mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100 animate-fade-up">
@@ -161,6 +237,80 @@ export default function RecuperarContrasenaCard() {
         ) : (
           /* PASO 2: INGRESAR CÓDIGO Y NUEVA CONTRASEÑA */
           <form onSubmit={manejarRestablecer} className="space-y-4">
+            <div
+              data-testid="countdown-card"
+              className={`rounded-lg border p-3 transition-colors ${
+                codigoExpirado
+                  ? "bg-red-50 border-red-200 text-red-700"
+                  : enAlerta
+                  ? "bg-amber-50 border-amber-200 text-amber-800"
+                  : "bg-blue-50 border-blue-200 text-primary"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  {codigoExpirado ? (
+                    <AlertTriangle className="w-4 h-4 shrink-0 text-red-600" />
+                  ) : (
+                    <Clock
+                      className={`w-4 h-4 shrink-0 ${
+                        enAlerta ? "text-amber-600" : "text-secundary"
+                      }`}
+                    />
+                  )}
+                  <span>
+                    {codigoExpirado
+                      ? "Código expirado"
+                      : enAlerta
+                      ? "¡Quedan pocos segundos!"
+                      : "Código válido por"}
+                  </span>
+                </div>
+                <span
+                  data-testid="countdown-timer"
+                  className={`font-mono tabular-nums text-xs font-bold px-2 py-0.5 rounded ${
+                    codigoExpirado
+                      ? "bg-red-100 text-red-700"
+                      : enAlerta
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-white text-primary border border-blue-200"
+                  }`}
+                >
+                  {formatearTiempo(segundosRestantes)}
+                </span>
+              </div>
+
+              <div className="mt-2 h-1.5 w-full rounded-full bg-white/80 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    codigoExpirado
+                      ? "bg-red-500"
+                      : enAlerta
+                      ? "bg-amber-500"
+                      : "bg-secundary"
+                  }`}
+                  style={{ width: `${porcentajeProgreso}%` }}
+                />
+              </div>
+
+              {codigoExpirado && (
+                <div className="mt-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <p className="text-[11px] leading-snug">
+                    El código ha expirado. Solicita uno nuevo para continuar.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={reenviando || cargando}
+                    onClick={() => solicitarCodigo(true)}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700 transition cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${reenviando ? "animate-spin" : ""}`} />
+                    {reenviando ? "Reenviando..." : "Reenviar nuevo código"}
+                  </button>
+                </div>
+              )}
+            </div>
+
             <div>
               <label className="text-xs font-bold text-gray-800">
                 Código de Verificación (6 dígitos)
@@ -214,25 +364,43 @@ export default function RecuperarContrasenaCard() {
 
             <button
               type="submit"
-              disabled={cargando}
-              className="w-full bg-primary text-white py-2.5 rounded-md font-bold text-sm mt-2 hover:opacity-90 transition shadow-sm cursor-pointer disabled:opacity-50"
+              disabled={cargando || reenviando || codigoExpirado}
+              className="w-full bg-primary text-white py-2.5 rounded-md font-bold text-sm mt-2 hover:opacity-90 transition shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {cargando
                 ? "Actualizando contraseña..."
                 : "Actualizar Contraseña"}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setPaso(1);
-                setErrorMensaje(null);
-                setExitoMensaje(null);
-              }}
-              className="w-full text-xs text-gray-500 hover:underline pt-1 cursor-pointer"
-            >
-              Solicitar un nuevo código
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              {!codigoExpirado && (
+                <button
+                  type="button"
+                  disabled={reenviando || cargando}
+                  onClick={() => solicitarCodigo(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-secundary hover:underline cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${reenviando ? "animate-spin" : ""}`} />
+                  {reenviando ? "Reenviando..." : "Reenviar nuevo código"}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setPaso(1);
+                  setExpiraEnTimestamp(null);
+                  setSegundosRestantes(0);
+                  setCodigo("");
+                  setErrorMensaje(null);
+                  setExitoMensaje(null);
+                  setCodigoGeneradoAviso(null);
+                }}
+                className="text-xs text-gray-500 hover:underline cursor-pointer ml-auto"
+              >
+                Cambiar correo electrónico
+              </button>
+            </div>
           </form>
         )}
 
@@ -255,7 +423,7 @@ export default function RecuperarContrasenaCard() {
           Protegida
         </h2>
         <p className="text-gray-300 text-sm leading-relaxed max-w-sm">
-          Enviamos un código temporal a tu correo electrónico para verificar tu identidad y restablecer tu acceso de forma segura.
+          Enviamos un código temporal válido por 60 segundos a tu correo electrónico para verificar tu identidad y restablecer tu acceso de forma segura.
         </p>
       </article>
     </section>

@@ -22,8 +22,11 @@ export async function POST(req: NextRequest) {
     if (!usuario.codigo_recuperacion || usuario.codigo_recuperacion !== codigo.trim()) {
       return NextResponse.json({ ok: false, error: 'El código de verificación es incorrecto.' }, { status: 400 });
     }
-    if (!usuario.expiracion_recuperacion || new Date(usuario.expiracion_recuperacion) < new Date()) {
-      return NextResponse.json({ ok: false, error: 'El código de verificación ha expirado.' }, { status: 400 });
+    if (!usuario.expiracion_recuperacion || new Date(usuario.expiracion_recuperacion).getTime() <= Date.now()) {
+      return NextResponse.json(
+        { ok: false, error: 'El código de verificación ha expirado. Solicita un nuevo código.' },
+        { status: 400 }
+      );
     }
 
     await querySupabase(`usuarios?correo=eq.${encodeURIComponent(emailNorm)}`, {
