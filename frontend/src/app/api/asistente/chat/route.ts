@@ -168,10 +168,13 @@ export async function POST(req: NextRequest) {
 
     let texto = '';
     let tarjetas: typeof colaboradores = [];
+    let extraMetadata: Record<string, any> = {};
     const esGuiaJustificacion =
       /\b(como|pasos|proceso|procedimiento|manual|guia|tutorial|funciona|hago|puedo|serian)\b[\s\S]{0,40}\bjustific/.test(
         qNorm
       ) || /\bjustific\w*\b[\s\S]{0,25}\b(pasos|como|si existiera)\b/.test(qNorm);
+    const matchReporteArea = qNorm.match(/\b(?:ver\s+)?(?:reporte|informe)\s+(?:de|del|area)\s+([a-z0-9\s]+)/);
+    const esReporteOperaciones = /\breporte de operaciones\b/.test(qNorm) || Boolean(matchReporteArea);
 
     if (/^(hola|buenos|buenas|que tal|saludos)/.test(qNorm)) {
       texto = `¡Hola! Hoy en ${empresaNombre || 'la empresa'} tenemos ${colaboradores.length} colaboradores: ${presentes} presentes, ${tardanzas} tardanzas y ${ausentes} ausentes. ¿En qué te puedo ayudar?`;
@@ -182,6 +185,36 @@ export async function POST(req: NextRequest) {
     } else if (empEspecifico.length > 0 && /\bjustific/.test(qNorm)) {
       tarjetas = empEspecifico;
       texto = `Aquí tienes la tarjeta de ${empEspecifico.map((c) => c.nombre).join(', ')}. Presiona el botón "Justificar" en la tarjeta para registrar su justificación:`;
+    } else if (esReporteOperaciones) {
+      const areaRaw = matchReporteArea?.[1]?.trim() || 'Operaciones';
+      const areaNombre = areaRaw.charAt(0).toUpperCase() + areaRaw.slice(1);
+      const areaNorm = norm(areaRaw);
+      const delArea = colaboradores.filter((c) => {
+        const dep = norm(c.departamento);
+        return dep === areaNorm || (areaNorm.length > 2 && dep.includes(areaNorm));
+      });
+      const esFallbackGeneral = delArea.length === 0;
+      const listaReporte = esFallbackGeneral ? colaboradores : delArea;
+      const pArea = listaReporte.filter((c) => c.estado === 'PRESENTE' || c.estado === 'JUSTIFICADO').length;
+      const tArea = listaReporte.filter((c) => c.estado === 'TARDANZA').length;
+      const aArea = listaReporte.filter((c) => c.estado === 'FALTA').length;
+
+      tarjetas = listaReporte;
+      texto = esFallbackGeneral
+        ? `Aún no hay colaboradores asignados al área de ${areaNombre}, pero te comparto el reporte general actualizado (${listaReporte.length} colaboradores):`
+        : `Aquí tienes el reporte detallado del área de ${areaNombre} correspondiente a hoy (${fechaHoy}):`;
+      extraMetadata = {
+        tipo: 'REPORTE_OPERACIONES',
+        reporteArea: {
+          area: areaNombre,
+          fecha: fechaHoy,
+          esFallbackGeneral,
+          total: listaReporte.length,
+          presentes: pArea,
+          tardanzas: tArea,
+          ausentes: aArea,
+        },
+      };
     } else if (/\b(falto|falta|faltaron|ausente|ausentes|inasistencia|no vino)\b/.test(qNorm)) {
       tarjetas = ausentesList;
       texto = ausentesList.length
@@ -200,8 +233,41 @@ export async function POST(req: NextRequest) {
       texto = colaboradores.length
         ? `Personal activo (${colaboradores.length}):\n${colaboradores.map((c) => `• ${c.nombre} (${c.cargo} - ${c.departamento}) - Estado: ${c.estado}`).join('\n')}`
         : 'No hay empleados registrados actualmente.';
-    } else if (/\b(resumen|asistencia|asistencias|presentes|cuantos vinieron|estado de hoy|puntualidad)\b/.test(qNorm)) {
-      texto = `Resumen de hoy (${fechaHoy}) en ${empresaNombre || 'la empresa'}: ${colaboradores.length} colaboradores activos (${presentes} presentes, ${tardanzas} con tardanza y ${ausentes} ausentes).`;
+    } else if (
+      /\b(generar resumen|resumen|estado de hoy|puntualidad|balance del dia)\b/.test(qNorm) ||
+      /\basistencias? de hoy\b/.test(qNorm)
+    ) {
+      const total = colaboradores.length;
+      const marcaciones = presentes + tardanzas;
+      const porcentajeAsistencia = total > 0 ? Math.round((marcaciones / total) * 100) : 0;
+      const porcentajePuntualidad = marcaciones > 0 ? Math.round((presentes / marcaciones) * 100) : 100;
+      const depMap = new Map<string, { nombre: string; total: number; presentes: number; tardanzas: number; ausentes: number }>();
+
+      for (const c of colaboradores) {
+        const dep = c.departamento || 'General';
+        const cur = depMap.get(dep) || { nombre: dep, total: 0, presentes: 0, tardanzas: 0, ausentes: 0 };
+        cur.total += 1;
+        if (c.estado === 'FALTA') cur.ausentes += 1;
+        else if (c.estado === 'TARDANZA') cur.tardanzas += 1;
+        else cur.presentes += 1;
+        depMap.set(dep, cur);
+      }
+
+      texto = `Te comparto el resumen consolidado de asistencia de hoy en ${empresaNombre || 'tu empresa'}:`;
+      extraMetadata = {
+        tipo: 'RESUMEN_DIA',
+        resumenDia: {
+          empresa: empresaNombre || 'Mi Empresa',
+          fecha: fechaHoy,
+          total,
+          presentes,
+          tardanzas,
+          ausentes,
+          porcentajeAsistencia,
+          porcentajePuntualidad,
+          departamentos: Array.from(depMap.values()),
+        },
+      };
     } else if (empEspecifico.length > 0) {
       tarjetas = empEspecifico;
       texto = empEspecifico
@@ -253,14 +319,18 @@ export async function POST(req: NextRequest) {
         'Solo puedo ayudarte con consultas de Control de Asistencia y Recursos Humanos. Prueba preguntando: "Resumen de asistencia de hoy", "¿Quiénes llegaron tarde?", "¿Quiénes faltaron?" o "¿Qué turnos hay configurados?".';
     }
 
-    const metadata: any = tarjetas.length
+    const empleadosEnriquecidos = tarjetas.map((c) => ({
+      ...c,
+      iniciales: c.nombre.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase() || 'EM',
+    }));
+
+    const metadata: any = extraMetadata.tipo
+      ? { ...extraMetadata, ...(empleadosEnriquecidos.length ? { empleados: empleadosEnriquecidos } : {}) }
+      : empleadosEnriquecidos.length
       ? {
           tipo: 'TARJETA_TARDANZA',
-          empleado: tarjetas[0],
-          empleados: tarjetas.map((c) => ({
-            ...c,
-            iniciales: c.nombre.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase() || 'EM',
-          })),
+          empleado: empleadosEnriquecidos[0],
+          empleados: empleadosEnriquecidos,
         }
       : {};
 

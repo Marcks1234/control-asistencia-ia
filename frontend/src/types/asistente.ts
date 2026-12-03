@@ -15,10 +15,42 @@ export interface EmpleadoTardanza {
   estado: 'TARDANZA' | 'PRESENTE' | 'FALTA' | 'JUSTIFICADO';
 }
 
+export interface DepartamentoResumenItem {
+  nombre: string;
+  total: number;
+  presentes: number;
+  tardanzas: number;
+  ausentes: number;
+}
+
+export interface ResumenDiaMetadata {
+  empresa: string;
+  fecha: string;
+  total: number;
+  presentes: number;
+  tardanzas: number;
+  ausentes: number;
+  porcentajeAsistencia: number;
+  porcentajePuntualidad: number;
+  departamentos: DepartamentoResumenItem[];
+}
+
+export interface ReporteAreaMetadata {
+  area: string;
+  fecha: string;
+  esFallbackGeneral?: boolean;
+  total: number;
+  presentes: number;
+  tardanzas: number;
+  ausentes: number;
+}
+
 export interface MetadataMensaje {
-  tipo?: 'TARJETA_TARDANZA' | 'REPORTE_OPERACIONES';
+  tipo?: 'TARJETA_TARDANZA' | 'REPORTE_OPERACIONES' | 'RESUMEN_DIA';
   empleado?: EmpleadoTardanza;
   empleados?: EmpleadoTardanza[];
+  resumenDia?: ResumenDiaMetadata;
+  reporteArea?: ReporteAreaMetadata;
 }
 
 export interface InteraccionChat {
