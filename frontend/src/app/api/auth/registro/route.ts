@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { querySupabase } from '@/lib/supabase';
+import { querySupabase, contienePayloadPeligroso } from '@/lib/supabase';
 import { hashearContrasena, generarTokenJWT } from '@/lib/jwt';
 import { obtenerFechaHoyPeru } from '@/lib/utils';
 
@@ -45,6 +45,9 @@ export async function POST(req: NextRequest) {
 
     if (typeof password !== 'string' || password.length < 6) {
       return NextResponse.json({ ok: false, error: 'La contraseña debe tener mínimo 6 caracteres.' }, { status: 400 });
+    }
+    if ([nombreEmpresa, nombreGerente, apellidoGerente, ciudad].some((v) => typeof v === 'string' && contienePayloadPeligroso(v))) {
+      return NextResponse.json({ ok: false, error: 'Caracteres o patrones no permitidos.' }, { status: 400 });
     }
 
     const emailNorm = correo.trim().toLowerCase();

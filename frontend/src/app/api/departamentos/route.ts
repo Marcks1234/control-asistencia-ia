@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { querySupabase, resolverIdEmpresa, resolverContextoEmpresa, esUuidValido, detectarInyeccionSQL } from '@/lib/supabase';
+import { querySupabase, resolverIdEmpresa, resolverContextoEmpresa, esUuidValido, contienePayloadPeligroso } from '@/lib/supabase';
 
 export async function GET(req: NextRequest) {
   try {
     const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
     const data = await querySupabase<any[]>(`departamentos?id_empresa=eq.${idEmpresa}&activo=eq.true&order=nombre.asc`);
     return NextResponse.json({ ok: true, departamentos: Array.isArray(data) ? data : [] });
   } catch (error: any) {
@@ -15,10 +18,12 @@ export async function POST(req: NextRequest) {
   try {
     const { nombre, id_empresa: bodyEmpresaId } = (await req.json()) || {};
     if (!nombre?.trim()) return NextResponse.json({ ok: false, error: 'El nombre es obligatorio.' }, { status: 400 });
-    if (detectarInyeccionSQL(nombre)) return NextResponse.json({ ok: false, error: 'Entrada no permitida.' }, { status: 400 });
+    if (contienePayloadPeligroso(nombre)) return NextResponse.json({ ok: false, error: 'Entrada no permitida.' }, { status: 400 });
 
-    const { idEmpresa: ctxEmpresa } = resolverContextoEmpresa(req, bodyEmpresaId);
-    const idEmpresa = ctxEmpresa || bodyEmpresaId || '11111111-1111-1111-1111-111111111111';
+    const { idEmpresa } = resolverContextoEmpresa(req, bodyEmpresaId);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión o empresa no válida.' }, { status: 401 });
+    }
 
     const res = await querySupabase<any[]>('departamentos', {
       method: 'POST',
@@ -37,18 +42,28 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
+
     const id = req.nextUrl.searchParams.get('id');
     if (!id || !esUuidValido(id)) return NextResponse.json({ ok: false, error: 'ID inválido.' }, { status: 400 });
 
-    await querySupabase(`empleados?id_departamento=eq.${id}`, {
+    await querySupabase(`empleados?id_departamento=eq.${id}&id_empresa=eq.${idEmpresa}`, {
       method: 'PATCH',
       body: JSON.stringify({ id_departamento: null }),
     });
-    await querySupabase(`departamentos?id=eq.${id}`, { method: 'DELETE' });
+    const deleted = await querySupabase<any[]>(`departamentos?id=eq.${id}&id_empresa=eq.${idEmpresa}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=representation' },
+    });
+    if (!Array.isArray(deleted) || deleted.length === 0) {
+      return NextResponse.json({ ok: false, error: 'Departamento no encontrado en tu empresa.' }, { status: 404 });
+    }
 
     return NextResponse.json({ ok: true, mensaje: 'Departamento eliminado.' });
   } catch (error: any) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
 }
-

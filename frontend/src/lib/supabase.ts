@@ -19,8 +19,17 @@ const SQL_PATTERNS = [
   /'.*--|\/\*[\s\S]*?\*\/|\b(xp_cmdshell|information_schema|pg_sleep)\b/i,
 ];
 
+const XSS_PATTERNS = [
+  /<\s*\/?\s*(script|iframe|object|embed|svg)\b/i,
+  /\bjavascript\s*:/i,
+  /\bon[a-z]+\s*=/i,
+];
+
 export const detectarInyeccionSQL = (texto: string): boolean =>
   Boolean(texto && SQL_PATTERNS.some((r) => r.test(texto.trim())));
+
+export const contienePayloadPeligroso = (texto?: string | null): boolean =>
+  Boolean(texto && (detectarInyeccionSQL(texto) || XSS_PATTERNS.some((r) => r.test(texto.trim()))));
 
 export async function querySupabase<T = any>(endpoint: string, options?: RequestInit): Promise<T | null> {
   try {

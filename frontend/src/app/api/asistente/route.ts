@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { querySupabase, resolverContextoEmpresa } from '@/lib/supabase';
+import { querySupabase, resolverContextoEmpresa, esUuidValido } from '@/lib/supabase';
 import { obtenerFechaHoyPeru } from '@/lib/utils';
 
 export async function GET(req: NextRequest) {
   try {
     const { idEmpresa } = resolverContextoEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
     const fechaHoy = obtenerFechaHoyPeru();
 
     const [empleados, asistencias, historial] = await Promise.all([
@@ -87,6 +90,9 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const { idEmpresa } = resolverContextoEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
     await querySupabase(`historial_chat?id_empresa=eq.${idEmpresa}`, { method: 'DELETE' });
     return NextResponse.json({ ok: true, mensaje: 'Historial eliminado.' });
   } catch (error: any) {

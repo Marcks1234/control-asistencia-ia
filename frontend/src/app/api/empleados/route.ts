@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { querySupabase, resolverIdEmpresa, resolverContextoEmpresa, esUuidValido, detectarInyeccionSQL } from '@/lib/supabase';
+import { querySupabase, resolverIdEmpresa, resolverContextoEmpresa, esUuidValido, contienePayloadPeligroso } from '@/lib/supabase';
 import { obtenerFechaHoyPeru } from '@/lib/utils';
 
 export async function GET(req: NextRequest) {
   try {
     const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
     const [empleados, departamentos, horarios] = await Promise.all([
       querySupabase<any[]>(`empleados?id_empresa=eq.${idEmpresa}&select=id,nombre,apellido,dni,cargo,codigo_biometrico,foto_url,descripcion_facial,id_departamento,id_horario,departamentos(nombre),horarios(id,descripcion,hora_entrada,hora_salida)&activo=eq.true&order=created_at.asc`),
       querySupabase<any[]>(`departamentos?id_empresa=eq.${idEmpresa}&select=id,nombre&activo=eq.true&order=nombre.asc`),
@@ -27,12 +30,19 @@ export async function POST(req: NextRequest) {
     if (!nombre?.trim() || !apellido?.trim() || !dni?.trim()) {
       return NextResponse.json({ ok: false, error: 'Nombre, apellido y DNI son obligatorios.' }, { status: 400 });
     }
-    if ([nombre, apellido, dni, cargo].some(detectarInyeccionSQL)) {
+    if ([nombre, apellido, dni, cargo].some(contienePayloadPeligroso)) {
       return NextResponse.json({ ok: false, error: 'Entrada no permitida.' }, { status: 400 });
     }
 
-    const { idEmpresa: ctxEmpresa } = resolverContextoEmpresa(req, bodyEmpresaId);
-    const idEmpresa = ctxEmpresa || bodyEmpresaId || '11111111-1111-1111-1111-111111111111';
+    const cleanDni = String(dni).trim();
+    if (!/^\d{8,12}$/.test(cleanDni)) {
+      return NextResponse.json({ ok: false, error: 'El DNI debe tener entre 8 y 12 dígitos numéricos.' }, { status: 400 });
+    }
+
+    const { idEmpresa } = resolverContextoEmpresa(req, bodyEmpresaId);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión o empresa no válida.' }, { status: 401 });
+    }
 
     const idDepartamentoFinal = esUuidValido(id_departamento) ? String(id_departamento).trim() : null;
     let idHorarioFinal = esUuidValido(id_horario) ? String(id_horario).trim() : null;
@@ -41,7 +51,6 @@ export async function POST(req: NextRequest) {
       idHorarioFinal = Array.isArray(turnos) && turnos[0] ? turnos[0].id : null;
     }
 
-    const cleanDni = String(dni).trim();
     const existenteData = await querySupabase<any[]>(
       `empleados?id_empresa=eq.${idEmpresa}&dni=eq.${encodeURIComponent(cleanDni)}&select=id,nombre,apellido,activo&limit=1`
     );
@@ -70,7 +79,7 @@ export async function POST(req: NextRequest) {
     };
 
     const res = existente
-      ? await querySupabase<any[]>(`empleados?id=eq.${existente.id}`, {
+      ? await querySupabase<any[]>(`empleados?id=eq.${existente.id}&id_empresa=eq.${idEmpresa}`, {
           method: 'PATCH',
           headers: { Prefer: 'return=representation' },
           body: JSON.stringify(empPayload),
@@ -115,25 +124,32 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
+
     const { idEmpleado, id_horario, id_departamento, foto_url, descripcion_facial } = (await req.json()) || {};
     if (!idEmpleado || !esUuidValido(idEmpleado)) return NextResponse.json({ ok: false, error: 'ID inválido.' }, { status: 400 });
 
     const updates: Record<string, any> = {};
-    if (id_horario !== undefined) updates.id_horario = id_horario || null;
-    if (id_departamento !== undefined) updates.id_departamento = id_departamento || null;
+    if (id_horario !== undefined) updates.id_horario = esUuidValido(id_horario) ? id_horario : null;
+    if (id_departamento !== undefined) updates.id_departamento = esUuidValido(id_departamento) ? id_departamento : null;
     if (foto_url !== undefined) updates.foto_url = foto_url || null;
     if (descripcion_facial !== undefined) {
       updates.descripcion_facial = Array.isArray(descripcion_facial) ? descripcion_facial : null;
     }
 
-    const res = await querySupabase(`empleados?id=eq.${idEmpleado}`, {
+    const res = await querySupabase<any[]>(`empleados?id=eq.${idEmpleado}&id_empresa=eq.${idEmpresa}`, {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify(updates),
     });
 
-    if (!res) return NextResponse.json({ ok: false, error: 'Error al actualizar colaborador.' }, { status: 400 });
-    return NextResponse.json({ ok: true, mensaje: 'Colaborador actualizado.', empleado: Array.isArray(res) ? res[0] : res });
+    if (!Array.isArray(res) || res.length === 0) {
+      return NextResponse.json({ ok: false, error: 'Colaborador no encontrado en tu empresa.' }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, mensaje: 'Colaborador actualizado.', empleado: res[0] });
   } catch (error: any) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
@@ -141,11 +157,22 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
+
     const id = req.nextUrl.searchParams.get('id');
     if (!id || !esUuidValido(id)) return NextResponse.json({ ok: false, error: 'ID inválido.' }, { status: 400 });
 
-    await querySupabase(`asistencias?id_empleado=eq.${id}`, { method: 'DELETE' });
-    await querySupabase(`empleados?id=eq.${id}`, { method: 'DELETE' });
+    await querySupabase(`asistencias?id_empleado=eq.${id}&id_empresa=eq.${idEmpresa}`, { method: 'DELETE' });
+    const deleted = await querySupabase<any[]>(`empleados?id=eq.${id}&id_empresa=eq.${idEmpresa}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=representation' },
+    });
+    if (!Array.isArray(deleted) || deleted.length === 0) {
+      return NextResponse.json({ ok: false, error: 'Colaborador no encontrado en tu empresa.' }, { status: 404 });
+    }
     return NextResponse.json({ ok: true, mensaje: 'Colaborador eliminado.' });
   } catch (error: any) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

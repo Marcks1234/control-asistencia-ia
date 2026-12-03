@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { querySupabase, resolverIdEmpresa } from '@/lib/supabase';
+import { querySupabase, resolverIdEmpresa, esUuidValido } from '@/lib/supabase';
 import { obtenerFechaHoyPeru, obtenerHoraActualPeru, evaluarReglaEntrada, calcularHorasTrabajadas } from '@/lib/utils';
 import { Employee, AttendanceRecord, AttendanceStatus } from '@/types/attendance';
 
@@ -52,6 +52,9 @@ async function asegurarJornadaDeHoy(fechaHoy: string, idEmpresa: string, emplead
 export async function GET(req: NextRequest) {
   try {
     const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
     const fechaHoy = obtenerFechaHoyPeru();
 
     const empleadosData = await querySupabase<any[]>(
