@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { querySupabase, resolverIdEmpresa, esUuidValido } from '@/lib/supabase';
+import { querySupabase, resolverIdEmpresa, esUuidValido, contienePayloadPeligroso } from '@/lib/supabase';
 import { obtenerFechaHoyPeru } from '@/lib/utils';
 import { Camara, DeteccionBiometrica, parseCamaraStreamMeta } from '@/models/Camara';
 
@@ -86,6 +86,9 @@ export async function POST(req: NextRequest) {
     if (!nombre?.trim() || !punto_acceso?.trim()) {
       return NextResponse.json({ ok: false, error: 'Nombre y punto de acceso son obligatorios.' }, { status: 400 });
     }
+    if ([nombre, punto_acceso, sede].some((v) => typeof v === 'string' && contienePayloadPeligroso(v))) {
+      return NextResponse.json({ ok: false, error: 'Entrada no permitida.' }, { status: 400 });
+    }
 
     const res = await querySupabase<any[]>('camaras', {
       method: 'POST',
@@ -119,6 +122,11 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
+
     const { id, estado, stream_url } = await req.json();
     if (!id) {
       return NextResponse.json({ ok: false, error: 'ID es requerido.' }, { status: 400 });
@@ -129,7 +137,7 @@ export async function PATCH(req: NextRequest) {
     if (stream_url !== undefined) updates.stream_url = stream_url;
 
     if (esUuidValido(id) && Object.keys(updates).length > 0) {
-      await querySupabase(`camaras?id=eq.${id}`, {
+      await querySupabase(`camaras?id=eq.${id}&id_empresa=eq.${idEmpresa}`, {
         method: 'PATCH',
         body: JSON.stringify(updates),
       });
@@ -143,12 +151,23 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const idEmpresa = resolverIdEmpresa(req);
+    if (!esUuidValido(idEmpresa)) {
+      return NextResponse.json({ ok: false, error: 'Sesión no válida.' }, { status: 401 });
+    }
+
     const id = req.nextUrl.searchParams.get('id');
     if (!id || !esUuidValido(id)) {
       return NextResponse.json({ ok: false, error: 'ID de cámara inválido.' }, { status: 400 });
     }
 
-    await querySupabase(`camaras?id=eq.${id}`, { method: 'DELETE' });
+    const deleted = await querySupabase<any[]>(`camaras?id=eq.${id}&id_empresa=eq.${idEmpresa}`, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=representation' },
+    });
+    if (!Array.isArray(deleted) || deleted.length === 0) {
+      return NextResponse.json({ ok: false, error: 'Cámara no encontrada en tu empresa.' }, { status: 404 });
+    }
     return NextResponse.json({ ok: true, mensaje: 'Cámara desconectada y eliminada.' });
   } catch (error: any) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });

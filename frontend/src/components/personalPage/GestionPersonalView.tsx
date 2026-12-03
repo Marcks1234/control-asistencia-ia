@@ -181,7 +181,15 @@ export default function GestionPersonalView({ globalSearch = "" }: GestionPerson
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block font-semibold mb-1">DNI *</label>
-                <input type="text" required value={empForm.dni} onChange={(e) => setEmpForm({ ...empForm, dni: e.target.value })} placeholder="Ej: 72849102" className={inputClass} />
+                <input
+                  type="text"
+                  maxLength={12}
+                  required
+                  value={empForm.dni}
+                  onChange={(e) => setEmpForm({ ...empForm, dni: e.target.value.replace(/\D/g, "") })}
+                  placeholder="Ej: 72849102"
+                  className={inputClass}
+                />
               </div>
               <div>
                 <label className="block font-semibold mb-1">Cargo</label>

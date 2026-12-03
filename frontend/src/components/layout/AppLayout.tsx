@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import TopBar from "@/components/layout/TopBar";
 
@@ -17,8 +18,55 @@ export default function AppLayout({
   onQuickAsk,
   fullHeight = false,
 }: AppLayoutProps) {
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [authStatus, setAuthStatus] = useState<"checking" | "ok" | "redirecting">("checking");
+
+  useEffect(() => {
+    let cancelado = false;
+    const token = typeof window !== "undefined" ? localStorage.getItem("asistencia_jwt") : null;
+
+    fetch("/api/auth/me", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      cache: "no-store",
+    })
+      .then(async (res) => {
+        if (cancelado) return;
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.ok || !data?.autenticado) {
+          localStorage.removeItem("asistencia_jwt");
+          localStorage.removeItem("asistencia_usuario");
+          setAuthStatus("redirecting");
+          router.replace("/#login");
+          return;
+        }
+        if (data.usuario && !localStorage.getItem("asistencia_usuario")) {
+          localStorage.setItem("asistencia_usuario", JSON.stringify(data.usuario));
+        }
+        setAuthStatus("ok");
+      })
+      .catch(() => {
+        if (cancelado) return;
+        setAuthStatus("redirecting");
+        router.replace("/#login");
+      });
+
+    return () => {
+      cancelado = true;
+    };
+  }, [router]);
+
+  if (authStatus !== "ok") {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-[#F4F7FB] text-slate-600 text-xs font-medium px-4">
+        <div className="bg-white border border-slate-200/80 rounded-2xl px-6 py-4 shadow-xs flex items-center gap-3 animate-fade-up">
+          <span className="w-4 h-4 border-2 border-[#1D4ED8] border-t-transparent rounded-full animate-spin" />
+          <span>{authStatus === "redirecting" ? "Redirigiendo al inicio de sesión..." : "Verificando sesión..."}</span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

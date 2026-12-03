@@ -46,10 +46,18 @@ export function verificarTokenJWT(token: string): JWTPayload {
   if (partes.length !== 3) throw new Error('Formato de token JWT inválido.');
 
   const [headerEncoded, payloadEncoded, signatureRecibida] = partes;
+  const header = JSON.parse(base64UrlDecode(headerEncoded));
+  if (header?.alg !== 'HS256') throw new Error('Algoritmo JWT no permitido.');
+
   const data = `${headerEncoded}.${payloadEncoded}`;
   const signatureEsperada = base64UrlEncode(crypto.createHmac('sha256', JWT_SECRET).update(data).digest());
 
-  if (signatureRecibida !== signatureEsperada) throw new Error('Firma de token JWT inválida.');
+  const bufRecibida = Buffer.from(signatureRecibida, 'utf8');
+  const bufEsperada = Buffer.from(signatureEsperada, 'utf8');
+  if (bufRecibida.length !== bufEsperada.length || !crypto.timingSafeEqual(bufRecibida, bufEsperada)) {
+    throw new Error('Firma de token JWT inválida.');
+  }
+
   const payload: JWTPayload = JSON.parse(base64UrlDecode(payloadEncoded));
   if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) throw new Error('El token JWT ha expirado.');
   return payload;
