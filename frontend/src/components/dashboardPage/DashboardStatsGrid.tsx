@@ -27,17 +27,17 @@ export default function DashboardStatsGrid({
   ];
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {stats.map((s) => (
-        <div key={s.label} className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500">{s.label}</span>
-            <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs ${s.bg}`}>
+        <div key={s.label} className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between card-elevate animate-fade-up">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] sm:text-xs font-semibold text-slate-500">{s.label}</span>
+            <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center font-bold text-xs shrink-0 ${s.bg}`}>
               •
             </div>
           </div>
-          <div className="mt-4">
-            <div className={`text-3xl font-extrabold ${s.color}`}>
+          <div className="mt-3 sm:mt-4">
+            <div className={`text-2xl sm:text-3xl font-extrabold ${s.color}`}>
               {loading ? "..." : s.value}
             </div>
             <div className="text-[11px] text-slate-400 mt-1">{s.desc}</div>

@@ -123,9 +123,9 @@ export default function RegistroCard() {
     "w-full pl-3 pr-4 py-2 bg-white border border-gray-200 rounded-md text-sm text-gray-800 focus:outline-hidden focus:border-secundary transition shadow-xs";
 
   return (
-    <section className="flex flex-col lg:flex-row max-w-6xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100">
+    <section className="flex flex-col lg:flex-row max-w-6xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100 animate-fade-up">
       {/* LATERAL INFORMATIVO */}
-      <article className="p-8 lg:p-12 bg-primary text-white lg:w-5/12 flex flex-col justify-between">
+      <article className="p-6 sm:p-8 lg:p-12 bg-primary text-white lg:w-5/12 flex flex-col justify-between">
         <div>
           <span className="text-[10px] font-extrabold uppercase tracking-widest text-[rgb(120,141,198)] bg-white/10 px-3 py-1 rounded-full inline-block mb-6">
             Empieza Hoy
@@ -161,7 +161,7 @@ export default function RegistroCard() {
       </article>
 
       {/* FORMULARIO DE REGISTRO */}
-      <article className="p-8 lg:p-12 lg:w-7/12 flex flex-col justify-center bg-[#f8fafc]">
+      <article className="p-5 sm:p-8 lg:p-12 lg:w-7/12 flex flex-col justify-center bg-[#f8fafc]">
         <h3 className="text-2xl font-bold text-secundary">Crear Cuenta Empresarial</h3>
         <p className="text-xs text-gray-400 mb-6 mt-1">
           Completa los datos de tu empresa y el encargado de Recursos Humanos
@@ -290,7 +290,7 @@ export default function RegistroCard() {
           {/* SECCIÓN 3: SELECCIÓN DE PLAN (EN SOLES) */}
           <div>
             <label className="text-xs font-bold text-gray-800">Plan</label>
-            <div className="grid grid-cols-3 gap-3 py-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 py-1.5">
               {planes.map((p) => {
                 const activo = idPlanSeleccionado === p.id;
                 return (

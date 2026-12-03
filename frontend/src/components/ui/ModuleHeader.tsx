@@ -40,10 +40,10 @@ export default function ModuleHeader({
   const tone = badge?.tone || "blue";
 
   return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-xs">
+    <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-xs animate-fade-up">
       <div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
             {title}
           </h1>
           {badge && (

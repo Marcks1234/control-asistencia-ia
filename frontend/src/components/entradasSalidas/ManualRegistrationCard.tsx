@@ -128,9 +128,9 @@ export default function ManualRegistrationCard({
   const badge = STATUS_BADGE[selectedEmployee.status] || STATUS_BADGE.esperado;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-6">
-      <div className="border border-slate-100 rounded-2xl py-6 px-4 text-center bg-[#FBFBFC]">
-        <span className="text-5xl font-black tracking-tight text-gray-900 font-sans" suppressHydrationWarning>
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs flex flex-col justify-between space-y-5 sm:space-y-6 card-elevate">
+      <div className="border border-slate-100 rounded-2xl py-5 sm:py-6 px-4 text-center bg-[#FBFBFC]">
+        <span className="text-3xl sm:text-5xl font-black tracking-tight text-gray-900 font-sans" suppressHydrationWarning>
           {timeString}
         </span>
         <p className="text-xs text-gray-500 font-semibold mt-1" suppressHydrationWarning>

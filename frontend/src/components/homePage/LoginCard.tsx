@@ -61,11 +61,11 @@ export default function LoginCard() {
   return (
     <section
       id="login"
-      className="flex flex-col md:flex-row mt-30 justify-center max-w-6xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100"
+      className="flex flex-col md:flex-row mt-16 sm:mt-24 justify-center max-w-6xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100 animate-fade-up"
     >
       {/* PARTE IZQUIERDA */}
-      <article className="p-8 md:p-12 w-full md:w-1/2 flex flex-col justify-center bg-[#f8fafc]">
-        <h2 className="text-3xl font-bold text-secundary leading-tight mb-2">
+      <article className="p-6 sm:p-8 md:p-12 w-full md:w-1/2 flex flex-col justify-center bg-[#f8fafc]">
+        <h2 className="text-2xl sm:text-3xl font-bold text-secundary leading-tight mb-2">
           Bienvenido al <br /> Control de Asistencia IA
         </h2>
 
@@ -151,7 +151,7 @@ export default function LoginCard() {
       </article>
 
       {/* PARTE DERECHA */}
-      <article className="p-8 md:p-20 bg-primary w-full md:w-1/2 flex flex-col justify-center space-y-4">
+      <article className="p-6 sm:p-8 md:p-16 bg-primary w-full md:w-1/2 flex flex-col justify-center space-y-4">
         <h2 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-tight">
           Control de asistencia <br />
           con reconocimiento <br />

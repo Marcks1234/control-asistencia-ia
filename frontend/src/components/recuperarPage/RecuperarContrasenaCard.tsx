@@ -96,10 +96,10 @@ export default function RecuperarContrasenaCard() {
   };
 
   return (
-    <section className="flex flex-col md:flex-row max-w-6xl w-full mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+    <section className="flex flex-col md:flex-row max-w-6xl w-full mx-auto bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100 animate-fade-up">
       {/* PARTE IZQUIERDA: FORMULARIO */}
-      <article className="p-8 md:p-12 w-full md:w-1/2 flex flex-col justify-center bg-[#f8fafc]">
-        <h2 className="text-3xl font-bold text-secundary leading-tight mb-2">
+      <article className="p-5 sm:p-8 md:p-12 w-full md:w-1/2 flex flex-col justify-center bg-[#f8fafc]">
+        <h2 className="text-2xl sm:text-3xl font-bold text-secundary leading-tight mb-2">
           Recuperar Contraseña
         </h2>
         <p className="text-xs text-gray-400 mb-6">
@@ -248,7 +248,7 @@ export default function RecuperarContrasenaCard() {
       </article>
 
       {/* PARTE DERECHA: BANNER INFORMATIVO */}
-      <article className="p-8 md:p-20 bg-primary w-full md:w-1/2 flex flex-col justify-center space-y-4 text-white">
+      <article className="p-6 sm:p-8 md:p-16 bg-primary w-full md:w-1/2 flex flex-col justify-center space-y-4 text-white">
         <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight leading-tight">
           Seguridad y <br />
           Recuperación <br />

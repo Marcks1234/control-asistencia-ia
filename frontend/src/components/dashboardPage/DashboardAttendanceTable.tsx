@@ -32,7 +32,7 @@ export default function DashboardAttendanceTable({
   loading,
 }: DashboardAttendanceTableProps) {
   return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl p-6 shadow-xs">
+    <div className="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-xs card-elevate">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-5 border-b border-slate-100">
         <div>
           <h2 className="text-base font-bold text-slate-900">Marcaciones de la Jornada</h2>

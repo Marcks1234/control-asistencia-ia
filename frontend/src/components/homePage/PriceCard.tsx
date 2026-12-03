@@ -15,11 +15,11 @@ export default function PriceCard({
 }: PriceCardProps) {
   return (
     <article
-      className={`relative rounded-3xl p-8 flex flex-col justify-between shadow-xl border transition-all duration-300 min-h-[450px]
+      className={`relative rounded-3xl p-6 sm:p-8 flex flex-col justify-between shadow-xl border card-elevate animate-fade-up min-h-[420px] sm:min-h-[450px]
         ${
           isPopular
-            ? "bg-primary text-white border-primary scale-105 z-10 md:-translate-y-4 hover:scale-110"
-            : "bg-white text-gray-900 border-gray-100 hover:scale-102"
+            ? "bg-primary text-white border-primary md:scale-105 z-10 md:-translate-y-4"
+            : "bg-white text-gray-900 border-gray-100"
         }`}
     >
       {/* Badge de "RECOMENDADO" en la parte superior central */}

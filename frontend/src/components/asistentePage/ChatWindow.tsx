@@ -135,7 +135,7 @@ export default function ChatWindow({ externalPrompt, onExternalPromptHandled }: 
       </div>
 
       <div className="flex-1 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between overflow-hidden min-h-0">
-        <div ref={messagesContainerRef} className="flex-1 p-5 space-y-5 overflow-y-auto min-h-0">
+        <div ref={messagesContainerRef} className="flex-1 p-3.5 sm:p-5 space-y-4 sm:space-y-5 overflow-y-auto min-h-0">
           <div className="flex items-start gap-3.5">
             <AiAvatarBadge />
             <div className="space-y-3 max-w-2xl">
@@ -203,13 +203,13 @@ export default function ChatWindow({ externalPrompt, onExternalPromptHandled }: 
           )}
         </div>
 
-        <div className="p-3.5 border-t border-slate-100 bg-white shrink-0">
+        <div className="p-2.5 sm:p-3.5 border-t border-slate-100 bg-white shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               manejarEnvioConsulta();
             }}
-            className="flex items-center gap-2 bg-slate-50/90 border border-slate-200/80 rounded-xl px-4 py-2 focus-within:border-blue-500/50 focus-within:bg-white transition"
+            className="flex items-center gap-2 bg-slate-50/90 border border-slate-200/80 rounded-xl px-3 sm:px-4 py-1.5 sm:py-2 focus-within:border-blue-500/50 focus-within:bg-white transition"
           >
             <input
               ref={inputRef}
@@ -219,18 +219,18 @@ export default function ChatWindow({ externalPrompt, onExternalPromptHandled }: 
               value={inputMensaje}
               onChange={(e) => setInputMensaje(e.target.value)}
               placeholder="Escribe tu consulta o pide un reporte aquí..."
-              className="flex-1 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden py-1.5"
+              className="flex-1 min-w-0 bg-transparent text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden py-1.5"
             />
             <button
               type="submit"
               disabled={enviando}
               title="Enviar consulta"
-              className="w-8 h-8 rounded-lg bg-[#1D63ED] hover:bg-blue-700 disabled:opacity-40 text-white flex items-center justify-center transition cursor-pointer text-xs font-bold"
+              className="w-8 h-8 rounded-lg bg-[#1D63ED] hover:bg-blue-700 disabled:opacity-40 text-white flex items-center justify-center transition active:scale-95 cursor-pointer text-xs font-bold shrink-0"
             >
               ↑
             </button>
           </form>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 mt-2 px-1">
+          <div className="hidden sm:flex items-center justify-between text-[11px] text-slate-400 mt-2 px-1">
             <span>Consultas en tiempo real sobre asistencias, tardanzas, departamentos o turnos.</span>
             <span className="font-medium">Control de Asistencia</span>
           </div>
