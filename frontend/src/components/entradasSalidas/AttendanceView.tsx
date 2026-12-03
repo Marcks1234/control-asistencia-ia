@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import PageHeader from "./PageHeader";
 import ManualRegistrationCard from "./ManualRegistrationCard";
 import DailyAttendanceCard from "./DailyAttendanceCard";
-import { INITIAL_ATTENDANCE_RECORDS, INITIAL_EMPLOYEES } from "@/services/mockAttendanceData";
 import { AttendanceRecord, Employee } from "@/types/attendance";
 import {
   fetchAsistencias,
@@ -17,8 +16,8 @@ interface AttendanceViewProps {
 }
 
 export default function AttendanceView({ globalSearch = "" }: AttendanceViewProps) {
-  const [employees, setEmployees] = useState<Employee[]>(INITIAL_EMPLOYEES);
-  const [records, setRecords] = useState<AttendanceRecord[]>(INITIAL_ATTENDANCE_RECORDS);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
@@ -27,8 +26,8 @@ export default function AttendanceView({ globalSearch = "" }: AttendanceViewProp
       try {
         const data = await fetchAsistencias();
         if (!cancelado) {
-          if (data.employees.length > 0) setEmployees(data.employees);
-          if (data.records.length > 0) setRecords(data.records);
+          setEmployees(data.employees || []);
+          setRecords(data.records || []);
         }
       } catch (err) {
         console.warn("[AttendanceView] Error cargando asistencias de Supabase:", err);
@@ -43,53 +42,23 @@ export default function AttendanceView({ globalSearch = "" }: AttendanceViewProp
     };
   }, []);
 
-  const handleRegisterCheckIn = async (
+  const ejecutarMarcacion = async (
+    accion: (id: string, hora: string) => Promise<{ ok: boolean; mensaje?: string; error?: string }>,
     employee: Employee
   ): Promise<{ ok: boolean; mensaje?: string; error?: string }> => {
     const now = new Date();
-    const timeFormatted = `${String(now.getHours()).padStart(2, "0")}:${String(
-      now.getMinutes()
-    ).padStart(2, "0")}`;
-
-    const respuesta = await registrarEntradaEmpleado(
-      employee.id,
-      `${timeFormatted}:00`
-    );
-
-    if (!respuesta.ok) {
-      return respuesta;
+    const hora = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:00`;
+    const respuesta = await accion(employee.id, hora);
+    if (respuesta.ok) {
+      const fresca = await fetchAsistencias();
+      setRecords(fresca.records || []);
+      setEmployees(fresca.employees || []);
     }
-
-    const fresca = await fetchAsistencias();
-    if (fresca.records.length > 0) setRecords(fresca.records);
-    if (fresca.employees.length > 0) setEmployees(fresca.employees);
-
     return respuesta;
   };
 
-  const handleRegisterCheckOut = async (
-    employee: Employee
-  ): Promise<{ ok: boolean; mensaje?: string; error?: string }> => {
-    const now = new Date();
-    const timeFormatted = `${String(now.getHours()).padStart(2, "0")}:${String(
-      now.getMinutes()
-    ).padStart(2, "0")}`;
-
-    const respuesta = await registrarSalidaEmpleado(
-      employee.id,
-      `${timeFormatted}:00`
-    );
-
-    if (!respuesta.ok) {
-      return respuesta;
-    }
-
-    const fresca = await fetchAsistencias();
-    if (fresca.records.length > 0) setRecords(fresca.records);
-    if (fresca.employees.length > 0) setEmployees(fresca.employees);
-
-    return respuesta;
-  };
+  const handleRegisterCheckIn = (emp: Employee) => ejecutarMarcacion(registrarEntradaEmpleado, emp);
+  const handleRegisterCheckOut = (emp: Employee) => ejecutarMarcacion(registrarSalidaEmpleado, emp);
 
   return (
     <div className="w-full flex flex-col space-y-6">

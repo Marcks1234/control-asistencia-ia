@@ -1,88 +1,38 @@
-import { AttendanceRecord, Employee } from "@/types/attendance";
-import { INITIAL_ATTENDANCE_RECORDS, INITIAL_EMPLOYEES } from "./mockAttendanceData";
-
-export interface AsistenciasApiResponse {
-  ok: boolean;
-  employees: Employee[];
-  records: AttendanceRecord[];
-  error?: string;
-}
+import { AttendanceRecord, Employee } from '@/types/attendance';
+import { requestClientApi } from '@/lib/supabase';
 
 export async function fetchAsistencias(): Promise<{
   employees: Employee[];
   records: AttendanceRecord[];
 }> {
   try {
-    const res = await fetch("/api/asistencias", {
-      cache: "no-store",
-    });
-
-    if (!res.ok) {
-      throw new Error(`Error HTTP: ${res.status}`);
-    }
-
-    const data: AsistenciasApiResponse = await res.json();
-    if (data.ok && Array.isArray(data.employees) && Array.isArray(data.records)) {
-      return {
-        employees: data.employees.length > 0 ? data.employees : INITIAL_EMPLOYEES,
-        records: data.records.length > 0 ? data.records : INITIAL_ATTENDANCE_RECORDS,
-      };
-    }
-  } catch (err) {
-    console.warn("[asistenciaService] Usando datos locales de respaldo:", err);
+    const data = await requestClientApi('/api/asistencias');
+    return {
+      employees: data.employees || [],
+      records: data.records || [],
+    };
+  } catch {
+    return { employees: [], records: [] };
   }
-
-  return {
-    employees: INITIAL_EMPLOYEES,
-    records: INITIAL_ATTENDANCE_RECORDS,
-  };
 }
 
-export async function registrarEntradaEmpleado(
+async function marcarAsistencia(
+  action: 'check-in' | 'check-out',
   employeeId: string,
   time?: string
 ): Promise<{ ok: boolean; mensaje?: string; error?: string }> {
   try {
-    const res = await fetch("/api/asistencias", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        action: "check-in",
-        employeeId,
-        time,
-      }),
+    return await requestClientApi('/api/asistencias', {
+      method: 'POST',
+      body: JSON.stringify({ action, employeeId, time }),
     });
-
-    return await res.json();
   } catch (err: any) {
-    console.error("[asistenciaService] Error al registrar entrada:", err);
-    return { ok: false, error: err.message };
+    return { ok: false, error: err?.message || 'Error de conexión' };
   }
 }
 
-export async function registrarSalidaEmpleado(
-  employeeId: string,
-  time?: string
-): Promise<{ ok: boolean; mensaje?: string; error?: string }> {
-  try {
-    const res = await fetch("/api/asistencias", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        action: "check-out",
-        employeeId,
-        time,
-      }),
-    });
+export const registrarEntradaEmpleado = (employeeId: string, time?: string) =>
+  marcarAsistencia('check-in', employeeId, time);
 
-    return await res.json();
-  } catch (err: any) {
-    console.error("[asistenciaService] Error al registrar salida:", err);
-    return { ok: false, error: err.message };
-  }
-}
-
+export const registrarSalidaEmpleado = (employeeId: string, time?: string) =>
+  marcarAsistencia('check-out', employeeId, time);
