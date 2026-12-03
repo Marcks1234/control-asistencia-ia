@@ -57,9 +57,9 @@ export default function DailyAttendanceCard({
   }, [records, activeFilter, searchTerm, externalSearch]);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-xs flex flex-col space-y-4">
+    <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-6 shadow-xs flex flex-col space-y-4 card-elevate">
       {/* 1. Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <img src="/imgs/icons/clock.svg" alt="" className="w-4 h-4" />
           <h2 className="text-sm md:text-base font-bold text-gray-900">Registro del Día</h2>
