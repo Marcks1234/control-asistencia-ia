@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { querySupabase } from '@/lib/supabase';
 import { enviarSmtpGmail } from '@/lib/smtp';
 
-const DURACION_CODIGO_SEGUNDOS = 60;
+const DURACION_CODIGO_SEGUNDOS = 120;
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
         <div style="background:#273656;color:#fff;font-size:26px;font-weight:bold;letter-spacing:5px;padding:12px;text-align:center;border-radius:6px">
           ${codigo}
         </div>
-        <p style="color:#6b7280;font-size:12px;margin-top:16px">Válido por 1 minuto (60 segundos).</p>
+        <p style="color:#6b7280;font-size:12px;margin-top:16px">Válido por 2 minutos (120 segundos).</p>
       </div>`;
 
     if (gmailUser && gmailPass) {
